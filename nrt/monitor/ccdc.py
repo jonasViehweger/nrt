@@ -66,37 +66,19 @@ class CCDC(BaseNrt):
         **kwargs: Used to set internal attributes when initializing with
             ``.from_netcdf()``
     """
-
-    def __init__(
-        self,
-        trend=True,
-        harmonic_order=2,
-        sensitivity=3,
-        mask=None,
-        boundary=3,
-        **kwargs,
-    ):
-        super().__init__(
-            mask=mask,
-            trend=trend,
-            harmonic_order=harmonic_order,
-            boundary=boundary,
-            **kwargs,
-        )
+    def __init__(self, trend=True, harmonic_order=2, sensitivity=3,
+                 mask=None, boundary=3, **kwargs):
+        super().__init__(mask=mask,
+                         trend=trend,
+                         harmonic_order=harmonic_order,
+                         boundary=boundary,
+                         **kwargs)
         self.sensitivity = sensitivity
-        self.rmse = kwargs.get("rmse")
-        self.monitoring_strategy = "CCDC"
+        self.rmse = kwargs.get('rmse')
+        self.monitoring_strategy = 'CCDC'
 
-    def fit(
-        self,
-        dataarray,
-        method="CCDC-stable",
-        screen_outliers="CCDC_RIRLS",
-        green=None,
-        swir=None,
-        scaling_factor=1,
-        **kwargs,
-    ):
+    def fit(self, dataarray, method='CCDC-stable', screen_outliers='CCDC_RIRLS',
+            green=None, swir=None, scaling_factor=1, **kwargs):
         """Stable history model fitting
 
         If screen outliers is required, green and swir bands must be passed.
