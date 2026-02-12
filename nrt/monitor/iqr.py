@@ -91,6 +91,8 @@ class IQR(BaseNrt):
         q75, q25 = nan_percentile_axis0(residuals, np.array([75 ,25]))
         self.q25 = q25
         self.q75 = q75
+        if self.process is None:
+            self.process = np.zeros_like(residuals[0,:,:], dtype=np.uint8)
 
     def _update_process(self, residuals, is_valid):
         # Compute upper and lower thresholds
@@ -101,8 +103,6 @@ class IQR(BaseNrt):
         is_outlier = np.logical_or(residuals > upper_limit,
                                    residuals < lower_limit)
         # Update self.process
-        if self.process is None:
-            self.process = np.zeros_like(residuals, dtype=np.uint8)
         self.process = np.where(is_valid,
                                 self.process * is_outlier + is_outlier,
                                 self.process)

@@ -66,19 +66,37 @@ class CCDC(BaseNrt):
         **kwargs: Used to set internal attributes when initializing with
             ``.from_netcdf()``
     """
-    def __init__(self, trend=True, harmonic_order=2, sensitivity=3,
-                 mask=None, boundary=3, **kwargs):
-        super().__init__(mask=mask,
-                         trend=trend,
-                         harmonic_order=harmonic_order,
-                         boundary=boundary,
-                         **kwargs)
-        self.sensitivity = sensitivity
-        self.rmse = kwargs.get('rmse')
-        self.monitoring_strategy = 'CCDC'
 
-    def fit(self, dataarray, method='CCDC-stable', screen_outliers='CCDC_RIRLS',
-            green=None, swir=None, scaling_factor=1, **kwargs):
+    def __init__(
+        self,
+        trend=True,
+        harmonic_order=2,
+        sensitivity=3,
+        mask=None,
+        boundary=3,
+        **kwargs,
+    ):
+        super().__init__(
+            mask=mask,
+            trend=trend,
+            harmonic_order=harmonic_order,
+            boundary=boundary,
+            **kwargs,
+        )
+        self.sensitivity = sensitivity
+        self.rmse = kwargs.get("rmse")
+        self.monitoring_strategy = "CCDC"
+
+    def fit(
+        self,
+        dataarray,
+        method="CCDC-stable",
+        screen_outliers="CCDC_RIRLS",
+        green=None,
+        swir=None,
+        scaling_factor=1,
+        **kwargs,
+    ):
         """Stable history model fitting
 
         If screen outliers is required, green and swir bands must be passed.
@@ -135,6 +153,8 @@ class CCDC(BaseNrt):
                                          scaling_factor=scaling_factor,
                                          **kwargs)
         self.rmse = np.sqrt(np.nanmean(residuals ** 2, axis=0))
+        if self.process is None:
+            self.process = np.zeros_like(residuals[0,:,:], dtype=np.uint8)
 
     def _update_process(self, residuals, is_valid):
         # TODO: Calculation is different for multivariate analysis
@@ -142,8 +162,6 @@ class CCDC(BaseNrt):
         with np.errstate(divide='ignore'):
             is_outlier = np.abs(residuals) / self.rmse > self.sensitivity
         # Update process
-        if self.process is None:
-            self.process = np.zeros_like(residuals, dtype=np.uint8)
         self.process = np.where(is_valid,
                                 self.process * is_outlier + is_outlier,
                                 self.process)
