@@ -135,6 +135,8 @@ class CCDC(BaseNrt):
                                          scaling_factor=scaling_factor,
                                          **kwargs)
         self.rmse = np.sqrt(np.nanmean(residuals ** 2, axis=0))
+        if self.process is None:
+            self.process = np.zeros_like(residuals[0,:,:], dtype=np.uint8)
 
     def _update_process(self, residuals, is_valid):
         # TODO: Calculation is different for multivariate analysis
@@ -142,8 +144,6 @@ class CCDC(BaseNrt):
         with np.errstate(divide='ignore'):
             is_outlier = np.abs(residuals) / self.rmse > self.sensitivity
         # Update process
-        if self.process is None:
-            self.process = np.zeros_like(residuals, dtype=np.uint8)
         self.process = np.where(is_valid,
                                 self.process * is_outlier + is_outlier,
                                 self.process)
