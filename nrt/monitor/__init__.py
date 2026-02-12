@@ -106,7 +106,7 @@ class BaseNrt(metaclass=abc.ABCMeta):
     def __init__(self, mask=None, trend=True, harmonic_order=3,
                  save_fit_start=False, beta=None, x_coords=None, y_coords=None,
                  process=None, boundary=None, detection_date=None,
-                 fit_start=None, update_mask=True, **kwargs):
+                 fit_start=None, update_mask=True, first_disturbed_date=None, **kwargs):
         self.mask = np.copy(mask) if isinstance(mask, np.ndarray) else mask
         self.trend = trend
         self.harmonic_order = harmonic_order
@@ -116,6 +116,7 @@ class BaseNrt(metaclass=abc.ABCMeta):
         self.process = process
         self.boundary = boundary
         self.detection_date = detection_date
+        self.first_disturbed_date = first_disturbed_date
         if save_fit_start:
             self.fit_start = fit_start
         self.update_mask = update_mask
@@ -271,24 +272,38 @@ class BaseNrt(metaclass=abc.ABCMeta):
             update_mask (bool): Override ``update_mask`` instance attribute
         """
         update = update_mask if update_mask is not None else self.update_mask
+        days_since_epoch = (date - datetime.datetime(1970, 1, 1)).days
         if not isinstance(date, datetime.date):
             raise TypeError("'date' has to be of type datetime.date")
         if self.detection_date is None:
             self.detection_date = np.zeros_like(self.mask, dtype=np.uint16)
+        if self.first_disturbed_date is None:
+            self.first_disturbed_date = np.zeros_like(self.mask, dtype=np.uint16)
         y_pred = self.predict(date)
         residuals = array - y_pred
         # Compute a mask of values that can be worked on
         is_valid = np.logical_and(self.mask == 1, np.isfinite(array))
         is_valid = self._detect_extreme_outliers(residuals=residuals,
                                                  is_valid=is_valid)
+        # keep sign of previous process in memory: -1 if x < 0, 0 if x==0, 1 if x > 0
+        previous_sign = np.sign(self.process)
+        # then update process
         self._update_process(residuals=residuals, is_valid=is_valid)
+        # everywhere where the previous process value was of a different sign, or 0 -> update
+        # equivalent to updating everything where the difference is nonzero
+        # resetting everything where the current process value is exactly 0 is optional
+        # using self.mask it could be masked by the user to only dates which were actually disturbed
+        current_sign = np.sign(self.process)
+        # this relies on process values not being updated after a detected disturbance
+        # which is currently the case, however to be safe this could be switched to np.where() with is_valid
+        self.first_disturbed_date[current_sign == 0] = 0
+        self.first_disturbed_date[(previous_sign - current_sign) != 0] = days_since_epoch
         if update:
             is_break = self._detect_break()
             # Update mask (3 value corresponds to a confirmed break)
             to_update = np.logical_and(is_valid, is_break)
             self.mask[to_update] = 3
             # Update detection date
-            days_since_epoch = (date - datetime.datetime(1970, 1, 1)).days
             self.detection_date[to_update] = days_since_epoch
 
     def _detect_break(self):
